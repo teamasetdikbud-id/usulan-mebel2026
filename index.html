@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Usulan Mobiler - Disdikpora Donggala</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Plugin DataLabels untuk menampilkan persentase 100% di grafik -->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body { background-color: #f4f7f6; }
+    .hidden { display: none !important; }
+    .search-box { max-width: 400px; }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar navbar-dark bg-primary mb-4 shadow-sm">
+    <div class="container">
+      <span class="navbar-brand mb-0 h1">Sistem Usulan Mobiler - Disdikpora Donggala</span>
+      <button class="btn btn-danger btn-sm hidden" id="btnLogout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    
+    <!-- LOGIN -->
+    <div id="loginSection" class="row justify-content-center">
+      <div class="col-md-5">
+        <div class="card shadow">
+          <div class="card-body">
+            <h4 class="text-center mb-4">Login Pengguna</h4>
+            <div class="mb-3"><label>NPSN / Username Admin</label><input type="text" id="username" class="form-control" placeholder="NPSN / Username"></div>
+            <div class="mb-3"><label>Password</label><input type="password" id="password" class="form-control" placeholder="Password"></div>
+            <button class="btn btn-primary w-100" onclick="login()" id="btnLogin">Masuk</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM INPUT SEKOLAH -->
+    <div id="sekolahSection" class="hidden">
+      <div class="card shadow mb-4 border-success">
+        <div class="card-header bg-success text-white"><h5 class="mb-0">Form Usulan Mobiler: <span id="lblNamaSekolah"></span></h5></div>
+        <div class="card-body">
+          <form id="formUsulan" onsubmit="event.preventDefault(); submitForm();">
+            <div class="row">
+              <div class="col-md-6 mb-3"><label>Jumlah Siswa</label><input type="number" id="jmlSiswa" class="form-control" required min="1"></div>
+              <div class="col-md-6 mb-3"><label>Surat Keterangan (Maks 2MB)</label><input type="file" id="fileSurat" class="form-control" accept=".pdf,image/*" required></div>
+            </div>
+            <hr><h6 class="mb-3">Kebutuhan Mobiler</h6>
+            <div class="row">
+              <div class="col-md-4 mb-3"><label>1. Kursi Siswa</label><input type="number" id="ks" class="form-control" required min="0" value="0"></div>
+              <div class="col-md-4 mb-3"><label>2. Meja Siswa</label><input type="number" id="ms" class="form-control" required min="0" value="0"></div>
+              <div class="col-md-4 mb-3"><label>3. Kursi Guru</label><input type="number" id="kg" class="form-control" required min="0" value="0"></div>
+              <div class="col-md-6 mb-3"><label>4. Meja Guru</label><input type="number" id="mg" class="form-control" required min="0" value="0"></div>
+              <div class="col-md-6 mb-3"><label>5. Lemari Arsip</label><input type="number" id="la" class="form-control" required min="0" value="0"></div>
+            </div>
+            <button class="btn btn-success" type="submit" id="btnSubmit">Kirim Usulan</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW DATA SEKOLAH -->
+    <div id="viewDataSection" class="hidden">
+      <div class="card shadow mb-4 border-info">
+        <div class="card-header bg-info text-white"><h5 class="mb-0">Data Usulan: <span id="lblViewNamaSekolah"></span></h5></div>
+        <div class="card-body">
+          <div class="alert alert-warning">Sekolah Anda sudah mengirimkan usulan. Form input telah dikunci.</div>
+          <table class="table table-bordered table-striped">
+            <tbody>
+              <tr><th width="35%">Tanggal Kirim</th><td id="viewTanggal"></td></tr>
+              <tr><th>Jumlah Siswa</th><td id="viewSiswa"></td></tr>
+              <tr><th>Rincian Usulan</th><td id="viewRincian"></td></tr>
+              <tr><th>Berkas Lampiran</th><td><a id="viewFile" href="#" target="_blank" class="btn btn-sm btn-primary">Unduh/Lihat Surat</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD ADMIN -->
+    <div id="adminSection" class="hidden">
+      <h4 class="mb-4">Monitoring Usulan Mobiler Sekolah</h4>
+      <div class="row">
+        <!-- Chart Proporsi -->
+        <div class="col-md-4 mb-4">
+          <div class="card shadow h-100">
+            <div class="card-body">
+              <h6 class="text-center">Proporsi Kebutuhan Mobiler</h6>
+              <div style="height: 300px;"><canvas id="donutChart"></canvas></div>
+            </div>
+          </div>
+        </div>
+        <!-- Chart Progress Realisasi Kecamatan -->
+        <div class="col-md-8 mb-4">
+          <div class="card shadow h-100">
+            <div class="card-body">
+              <h6 class="text-center">Progress Realisasi per Kecamatan</h6>
+              <div style="height: 300px;"><canvas id="progressChart"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Tabel dengan Fitur Pencarian -->
+      <div class="card shadow">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">Data Detail Usulan</h6>
+            <input type="text" id="searchInput" class="form-control search-box" placeholder="Cari Sekolah, NPSN, atau Kecamatan..." onkeyup="filterTable()">
+          </div>
+          <div class="table-responsive">
+            <table class="table table-bordered table-striped text-sm" id="dataTable">
+              <thead class="table-dark">
+                <tr><th>Tanggal</th><th>NPSN</th><th>Sekolah</th><th>Kecamatan</th><th>Siswa</th><th>Rincian Usulan</th><th>Surat</th></tr>
+              </thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================================
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbybyzL2Ln_WSTHhgulaEKQ0Bv9l21cikICY1x-Oe4wPAAkB_dssG8k5PlFjhRKQKeG1/exec";
+    // =========================================================================================
+
+    // Aktifkan Plugin DataLabels untuk persentase chart
+    Chart.register(ChartDataLabels);
+
+    let currentUser = {};
+    let chart1, chart2;
+
+    function showSection(sectionId) {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('sekolahSection').classList.add('hidden');
+      document.getElementById('viewDataSection').classList.add('hidden');
+      document.getElementById('adminSection').classList.add('hidden');
+      document.getElementById(sectionId).classList.remove('hidden');
+      
+      const btnLogout = document.getElementById('btnLogout');
+      if(sectionId === 'loginSection') btnLogout.classList.add('hidden');
+      else btnLogout.classList.remove('hidden');
+    }
+
+    function callBackend(payload) {
+      return fetch(APPS_SCRIPT_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow', body: JSON.stringify(payload)
+      }).then(res => res.json());
+    }
+
+    function login() {
+      const user = document.getElementById('username').value;
+      const pass = document.getElementById('password').value;
+      const btn = document.getElementById('btnLogin');
+      if(!user || !pass) return Swal.fire('Info', 'Isi data login', 'warning');
+
+      btn.innerText = "Loading..."; btn.disabled = true;
+
+      callBackend({ action: 'login', username: user, password: pass }).then(res => {
+          btn.innerText = "Masuk"; btn.disabled = false;
+          if(res.status === 'success') {
+            currentUser = res;
+            if(res.role === 'sekolah') {
+              if(res.hasSubmitted) {
+                document.getElementById('lblViewNamaSekolah').innerText = res.name;
+                document.getElementById('viewTanggal').innerText = res.submittedData.tanggal;
+                document.getElementById('viewSiswa').innerText = res.submittedData.siswa;
+                document.getElementById('viewRincian').innerText = `KS: ${res.submittedData.ks}, MS: ${res.submittedData.ms}, KG: ${res.submittedData.kg}, MG: ${res.submittedData.mg}, Lemari: ${res.submittedData.la}`;
+                document.getElementById('viewFile').href = res.submittedData.file;
+                showSection('viewDataSection');
+              } else {
+                document.getElementById('lblNamaSekolah').innerText = res.name;
+                showSection('sekolahSection');
+              }
+            } else {
+              showSection('adminSection'); loadAdminDashboard();
+            }
+          } else Swal.fire('Gagal', res.message, 'error');
+      }).catch(err => { btn.innerText = "Masuk"; btn.disabled = false; Swal.fire('Gagal', 'Terjadi Kesalahan Jaringan', 'error'); });
+    }
+
+    function logout() { currentUser = {}; document.getElementById('username').value = ''; document.getElementById('password').value = ''; showSection('loginSection'); }
+
+    function submitForm() {
+      const fileInput = document.getElementById('fileSurat');
+      if (fileInput.files.length === 0) return Swal.fire('Info', 'Lampirkan surat!', 'warning');
+      const file = fileInput.files[0];
+
+      const btn = document.getElementById('btnSubmit');
+      btn.innerText = "Mengirim..."; btn.disabled = true;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        callBackend({
+          action: 'submit', dataForm: {
+            npsn: currentUser.npsn, namaSekolah: currentUser.name, jmlSiswa: document.getElementById('jmlSiswa').value,
+            kursiSiswa: document.getElementById('ks').value, mejaSiswa: document.getElementById('ms').value,
+            kursiGuru: document.getElementById('kg').value, mejaGuru: document.getElementById('mg').value,
+            lemariArsip: document.getElementById('la').value, fileName: currentUser.npsn + "_" + file.name, fileData: e.target.result
+          }
+        }).then(res => {
+            btn.innerText = "Kirim Usulan"; btn.disabled = false;
+            if(res.status === 'success') { Swal.fire('Berhasil!', res.message, 'success').then(() => logout()); } 
+            else { Swal.fire('Gagal', res.message, 'error'); }
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadAdminDashboard() {
+      Swal.fire({title: 'Memuat...', allowOutsideClick: false}); Swal.showLoading();
+      callBackend({ action: 'dashboard' }).then(res => {
+          Swal.close();
+          if(res.status === 'success') { renderTable(res.tableData); renderCharts(res.totals, res); }
+      });
+    }
+
+    // FUNGSI PENCARIAN TABEL (REAL-TIME)
+    function filterTable() {
+      const input = document.getElementById("searchInput").value.toLowerCase();
+      const rows = document.getElementById("tableBody").getElementsByTagName("tr");
+      for (let i = 0; i < rows.length; i++) {
+        let textData = rows[i].innerText.toLowerCase();
+        rows[i].style.display = textData.includes(input) ? "" : "none";
+      }
+    }
+
+    function renderTable(data) {
+      let html = '';
+      data.forEach(row => {
+        html += `<tr><td>${row.tanggal}</td><td>${row.npsn}</td><td>${row.nama}</td><td>${row.kecamatan}</td><td>${row.siswa}</td><td>${row.usulan}</td>
+        <td><a href="${row.file}" target="_blank" class="btn btn-sm btn-info text-white">Berkas</a></td></tr>`;
+      });
+      document.getElementById('tableBody').innerHTML = html;
+    }
+
+    function renderCharts(totals, res) {
+      if(chart1) chart1.destroy(); if(chart2) chart2.destroy();
+      
+      chart1 = new Chart(document.getElementById('donutChart').getContext('2d'), {
+        type: 'doughnut', 
+        data: { labels: ['Kursi Siswa', 'Meja Siswa', 'Kursi Guru', 'Meja Guru', 'Lemari Arsip'], datasets: [{ data: totals, backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#0dcaf0'] }] }, 
+        options: { responsive: true, maintainAspectRatio: false, plugins: { datalabels: { display: false } } }
+      });
+
+      // CHART PROGRESS REALISASI PER KECAMATAN
+      chart2 = new Chart(document.getElementById('progressChart').getContext('2d'), {
+        type: 'bar', 
+        data: { 
+          labels: res.labelsKecamatan, 
+          datasets: [
+            { label: 'Sudah Input', backgroundColor: '#5c5cff', data: res.sudahInput }, 
+            { label: 'Belum Input', backgroundColor: '#e0e0e0', data: res.belumInput }
+          ] 
+        }, 
+        options: { 
+          responsive: true, maintainAspectRatio: false, 
+          scales: { x: { stacked: true }, y: { stacked: true } },
+          plugins: {
+            datalabels: {
+              // Hanya tampilkan label persentase pada batang "Belum Input" agar posisinya ada di puncak
+              display: function(context) { return context.datasetIndex === 1; },
+              formatter: function(value, context) { return res.persentase[context.dataIndex]; },
+              anchor: 'end', align: 'top', font: { weight: 'bold' }
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
