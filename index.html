@@ -9,7 +9,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   
-  <!-- Library untuk Export Excel dan PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
@@ -47,7 +46,6 @@
 
     <!-- FORM INPUT SEKOLAH -->
     <div id="sekolahSection" class="hidden">
-      <!-- (Sama dengan sebelumnya, form input disingkat untuk menghemat ruang, Anda bisa gunakan form HTML Anda sebelumnya) -->
       <div class="card shadow mb-4 border-success">
         <div class="card-header bg-success text-white"><h5 class="mb-0">Form Usulan Mobiler: <span id="lblNamaSekolah"></span></h5></div>
         <div class="card-body">
@@ -65,17 +63,19 @@
               <div class="col-md-6 mb-3"><label>5. Lemari Arsip</label><input type="number" id="la" class="form-control" required min="0" value="0"></div>
             </div>
             <button class="btn btn-success" type="submit" id="btnSubmit">Kirim Usulan</button>
+            <!-- Tombol batal ini muncul hanya jika form ini dibuka dari mode Usul Kembali -->
+            <button type="button" id="btnBatalUsul" class="btn btn-secondary hidden mt-2 ms-2" onclick="cancelResubmit()">Batal</button>
           </form>
         </div>
       </div>
     </div>
 
-    <!-- VIEW DATA SEKOLAH (DENGAN STATUS VERIFIKASI) -->
+    <!-- VIEW DATA SEKOLAH -->
     <div id="viewDataSection" class="hidden">
       <div class="card shadow mb-4 border-info">
         <div class="card-header bg-info text-white"><h5 class="mb-0">Data Usulan: <span id="lblViewNamaSekolah"></span></h5></div>
         <div class="card-body">
-          <div class="alert alert-warning">Sekolah Anda sudah mengirimkan usulan. Form input telah dikunci.</div>
+          <div id="viewAlertInfo" class="alert alert-warning">Sekolah Anda sudah mengirimkan usulan. Form input telah dikunci.</div>
           <table class="table table-bordered table-striped">
             <tbody>
               <tr><th width="35%">Status Verifikasi Dinas</th><td><span id="viewStatus" class="badge"></span></td></tr>
@@ -86,6 +86,8 @@
               <tr><th>Berkas Lampiran</th><td><a id="viewFile" href="#" target="_blank" class="btn btn-sm btn-primary">Unduh/Lihat Surat</a></td></tr>
             </tbody>
           </table>
+          <!-- Tombol Usul Kembali (Tersembunyi jika status bukan Ditolak) -->
+          <button id="btnUsulKembali" class="btn btn-warning mt-2 fw-bold hidden" onclick="showResubmitForm()">Perbaiki & Usul Kembali</button>
         </div>
       </div>
     </div>
@@ -106,7 +108,6 @@
         </div>
       </div>
       
-      <!-- Tabel Verifikasi dan Export -->
       <div class="card shadow">
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -136,7 +137,7 @@
 
   <script>
     // =========================================================================================
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9VoGJWt7BUr3CdLTlL8iBGmquzXOfIi3aLxYKTHQOyOWX1vdtFJjSXqIISCiJECI5/exec";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwVp2kv919xhela9H3_07kfN1shs_oqwJyfllZIeUOjTvnW0pxGSjNq0j1me72QZTCB/exec";
     // =========================================================================================
 
     Chart.register(ChartDataLabels);
@@ -181,10 +182,24 @@
                 document.getElementById('viewRincian').innerText = `KS: ${res.submittedData.ks}, MS: ${res.submittedData.ms}, KG: ${res.submittedData.kg}, MG: ${res.submittedData.mg}, Lemari: ${res.submittedData.la}`;
                 document.getElementById('viewFile').href = res.submittedData.file;
                 
-                // Tampilan Status Verifikasi
                 let badgeClass = 'bg-warning';
-                if(res.submittedData.statusVerifikasi === 'Disetujui') badgeClass = 'bg-success';
-                else if(res.submittedData.statusVerifikasi === 'Ditolak') badgeClass = 'bg-danger';
+                
+                // Cek jika statusnya ditolak
+                if(res.submittedData.statusVerifikasi === 'Disetujui') {
+                    badgeClass = 'bg-success';
+                    document.getElementById('btnUsulKembali').classList.add('hidden');
+                    document.getElementById('viewAlertInfo').className = "alert alert-success";
+                    document.getElementById('viewAlertInfo').innerText = "Usulan Anda telah disetujui oleh Dinas.";
+                } else if(res.submittedData.statusVerifikasi === 'Ditolak') {
+                    badgeClass = 'bg-danger';
+                    document.getElementById('btnUsulKembali').classList.remove('hidden');
+                    document.getElementById('viewAlertInfo').className = "alert alert-danger";
+                    document.getElementById('viewAlertInfo').innerText = "Usulan Anda ditolak. Silakan perbaiki sesuai catatan dinas dengan mengklik tombol Usul Kembali di bawah.";
+                } else {
+                    document.getElementById('btnUsulKembali').classList.add('hidden');
+                    document.getElementById('viewAlertInfo').className = "alert alert-warning";
+                    document.getElementById('viewAlertInfo').innerText = "Sekolah Anda sudah mengirimkan usulan dan sedang menunggu proses verifikasi.";
+                }
                 
                 document.getElementById('viewStatus').innerText = res.submittedData.statusVerifikasi;
                 document.getElementById('viewStatus').className = `badge ${badgeClass}`;
@@ -193,6 +208,7 @@
                 showSection('viewDataSection');
               } else {
                 document.getElementById('lblNamaSekolah').innerText = res.name;
+                document.getElementById('btnBatalUsul').classList.add('hidden');
                 showSection('sekolahSection');
               }
             } else {
@@ -200,6 +216,21 @@
             }
           } else Swal.fire('Gagal', res.message, 'error');
       }).catch(err => { btn.innerText = "Masuk"; btn.disabled = false; Swal.fire('Gagal', 'Terjadi Kesalahan Jaringan', 'error'); });
+    }
+
+    // Fungsi untuk menampilkan kembali Form Input (Bagi sekolah yang ditolak)
+    function showResubmitForm() {
+      document.getElementById('lblNamaSekolah').innerText = currentUser.name;
+      document.getElementById('btnBatalUsul').classList.remove('hidden'); // Memunculkan tombol batal
+      
+      // Kosongkan form yang lama untuk diisi perbaikannya
+      document.getElementById('formUsulan').reset();
+      showSection('sekolahSection');
+    }
+
+    // Fungsi batal perbaikan, kembali ke view data
+    function cancelResubmit() {
+      showSection('viewDataSection');
     }
 
     function logout() { currentUser = {}; document.getElementById('username').value = ''; document.getElementById('password').value = ''; showSection('loginSection'); }
@@ -233,7 +264,6 @@
             renderTable(res.tableData); 
             renderCharts(res.totals, res); 
             
-            // Isi opsi dropdown ekspor
             const selKec = document.getElementById('exportKecamatan');
             selKec.innerHTML = '<option value="Semua">Semua Kecamatan</option>';
             res.labelsKecamatan.forEach(k => { selKec.innerHTML += `<option value="${k}">${k}</option>`; });
@@ -258,7 +288,6 @@
       document.getElementById('tableBody').innerHTML = html;
     }
 
-    // Modal Verifikasi Dinas
     function openVerifyModal(npsn, namaSekolah) {
       Swal.fire({
         title: `Verifikasi: ${namaSekolah}`,
@@ -289,7 +318,6 @@
       });
     }
 
-    // Fitur Pencarian
     function filterTable() {
       const input = document.getElementById("searchInput").value.toLowerCase();
       const rows = document.getElementById("tableBody").getElementsByTagName("tr");
@@ -299,14 +327,12 @@
       }
     }
 
-    // Fitur Export (Excel & PDF)
     function exportData(type) {
       const selectedKec = document.getElementById('exportKecamatan').value;
       const filteredData = selectedKec === "Semua" ? globalAdminData : globalAdminData.filter(d => d.kecamatan === selectedKec);
       
       if(filteredData.length === 0) return Swal.fire('Info', 'Tidak ada data untuk diekspor', 'info');
 
-      // Siapkan Data Format Array
       const exportRows = [];
       exportRows.push(["No", "Tanggal", "NPSN", "Nama Sekolah", "Kecamatan", "Jumlah Siswa", "Kursi Siswa", "Meja Siswa", "Kursi Guru", "Meja Guru", "Lemari Arsip", "Status Verifikasi", "Catatan"]);
       
@@ -325,13 +351,7 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF('landscape');
         doc.text(`Rekapitulasi Usulan Mobiler - Kecamatan: ${selectedKec}`, 14, 15);
-        doc.autoTable({
-          head: [exportRows[0]],
-          body: exportRows.slice(1),
-          startY: 20,
-          theme: 'grid',
-          styles: { fontSize: 8 }
-        });
+        doc.autoTable({ head: [exportRows[0]], body: exportRows.slice(1), startY: 20, theme: 'grid', styles: { fontSize: 8 } });
         doc.save(`${titleFile}.pdf`);
       }
     }
